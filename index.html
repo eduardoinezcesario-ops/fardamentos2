@@ -377,6 +377,10 @@ function agendaHTML(shown,off){
    '<div class="mut" style="font-size:12px;margin-bottom:4px">Pedidos por dia de retirada (máximo '+CAP_DIA+' por dia):</div><div style="display:flex;flex-wrap:wrap;gap:6px">'+
    dias.map(d=>{const n=cnt[d]||0,c=n>=CAP_DIA?'c2':n>=CAP_DIA-2?'c1':n?'c0':'c3';return '<button class="chipcat'+(d===shown?' on':'')+'" data-act="diaIr" data-d="'+d+'" data-off="'+off+'" title="'+n+' pedido(s) em '+dia(d)+'">'+d.slice(8)+'/'+d.slice(5,7)+' <span class="cc '+c+'">'+n+'/'+CAP_DIA+'</span></button>'}).join('')+'</div></div>';
 }
+function painelAgenda(){
+  const h=agendaHTML('',0).replace(/data-act="diaIr"/g,'data-act="diaPainel"');
+  return '<div class="card noprint" style="padding:14px 16px;margin-bottom:14px"><h2 style="margin:0 0 6px;display:flex;align-items:center;gap:8px">'+ICO.cal+' Pedidos por dia</h2>'+h+'</div>';
+}
 function previsaoHTML(p,comIcone){const r=previsaoBase(p,comIcone);return p.previsao_entrega&&p.status!=='Cancelado'?r+cargaHTML(p.previsao_entrega.slice(0,10)):r}
 function previsaoBase(p,comIcone){
   if(!p.previsao_entrega)return comIcone?'<span class="mut">'+ICO.cal+' sem data prevista</span>':'—';
@@ -419,7 +423,7 @@ function vPainel(){
   const ent=DB.pedidos.filter(p=>p.status==='Entregue').sort((a,b)=>(b.entregue_em||'')<(a.entregue_em||'')?-1:1).slice(0,8);
   const entHTML=ent.map(p=>{const c=cli(p.cliente_id)||{nome:'?'};
     return '<tr><td><a href="#/clientes/'+p.cliente_id+'">'+esc(c.nome)+'</a></td><td>'+p.quantidade+'x '+esc(p.item)+' '+esc(p.tamanho)+'</td><td>'+fmt(p.entregue_em)+' <a class="mut" href="#/pedidos/'+p.id+'/editar'+lnkVoltar('/')+'">'+ICO.edit+' editar</a></td></tr>'}).join('')||'<tr><td colspan="3" class="mut">Nenhuma entrega registrada.</td></tr>';
-  return '<div class="stats">'+kpis+'</div><div class="grid g3">'+cols+'</div>'+
+  return painelAgenda()+'<div class="stats">'+kpis+'</div><div class="grid g3">'+cols+'</div>'+
     '<div class="card"><h2>Últimas entregas</h2><table><tr><th>Cliente</th><th>Item</th><th>Entregue em</th></tr>'+entHTML+'</table></div>';
 }
 
@@ -579,7 +583,7 @@ function vServicos(iso,titulo,path){
   L.forEach(p=>{if(!por[p.cliente_id]){por[p.cliente_id]=[];ordem.push(p.cliente_id)}por[p.cliente_id].push(p)});
   ordem.sort((a,b)=>((cli(a)||{}).nome||'').localeCompare((cli(b)||{}).nome||''));
   const ext=new Date(iso+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'});
-  return '<h1>'+titulo+'</h1>'+barraDia(iso,path==='/amanha'?1:0)+agendaHTML(iso,path==='/amanha'?1:0)+'<p class="mut">'+esc(ext)+' · '+L.length+' pedido(s) de '+ordem.length+' cliente(s) · data de retirada</p>'+(ordem.map(cid=>{const c=cli(cid)||{nome:'?',telefone:''},ps=por[cid];
+  return '<h1>'+titulo+'</h1>'+barraDia(iso,path==='/amanha'?1:0)+'<p class="mut">'+esc(ext)+' · '+L.length+' pedido(s) de '+ordem.length+' cliente(s) · data de retirada</p>'+(ordem.map(cid=>{const c=cli(cid)||{nome:'?',telefone:''},ps=por[cid];
     return '<div class="card"><div class="row" style="justify-content:space-between"><b>'+(c.pendencia||ps.some(x=>x.pendencia)?'<i class="dot"></i>':'')+'<a href="#/clientes/'+cid+'" style="color:inherit">'+esc(c.nome)+'</a></b><span class="mut">'+esc(c.telefone)+'</span></div>'+
     (c.pendencia?'<div style="color:var(--pend);font-weight:600;margin-top:6px"><i class="dot"></i>Pendência do cliente: '+esc(c.pendencia)+'</div>':'')+
     ps.map(p=>'<div style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px"><div>• <b>'+esc([p.quantidade+'x '+p.item,p.tamanho&&('tam. '+p.tamanho)].filter(Boolean).join(' · '))+'</b> <span class="mut">— '+esc(p.status)+'</span></div>'+
@@ -716,6 +720,7 @@ function apagarCliente(id){
 }
 
 const ACTS={
+  diaPainel:t=>{const d=t.dataset.d;DIA_SEL=d!==hoje()?d:null;location.hash='#/hoje'},
   cancelar:t=>abrirCancelar(+t.dataset.id),
   cancelVoltar:()=>fechaCancel(),
   cancelOk:t=>{const id=+(($('#md-canc')||{dataset:{}}).dataset.id),mot=(($('#canc-motivo')||{value:''}).value||'').trim();if(!mot){const e=$('#canc-erro');if(e)e.style.display='block';return}cancelarPedido(id,mot);fechaCancel();render()},
