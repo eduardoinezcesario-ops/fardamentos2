@@ -146,6 +146,16 @@ header nav a[data-nav="/categoria"]{--c:#0891b2}
 .carga.c0{background:var(--b2b);color:var(--b2t)}.carga.c1{background:var(--b0b);color:var(--b0t)}.carga.c2{background:#7f1d1d;color:#fecaca}:root[data-tema=claro] .carga.c2{background:#fee2e2;color:#991b1b}
 .chipcat .cc{border-radius:99px;padding:0 7px;font-size:11px}.chipcat .cc.c0{background:var(--b2b);color:var(--b2t)}.chipcat .cc.c1{background:var(--b0b);color:var(--b0t)}.chipcat .cc.c2{background:#7f1d1d;color:#fecaca}:root[data-tema=claro] .chipcat .cc.c2{background:#fee2e2;color:#991b1b}
 #nhoje,#namanha,#npend{margin-left:3px!important;padding:0 6px!important}
+.cals{display:flex;flex-wrap:wrap;gap:18px;margin-top:10px}.calm{flex:1 1 300px;min-width:280px}
+.calh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.calw,.calg{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}.calw span{text-align:center;font-size:11px;color:var(--mut);font-weight:600}.calg i{display:block}
+.cal-d{display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 2px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;line-height:1.2}
+.cal-d b{font-size:14px}.cal-d span{font-size:10.5px;border-radius:99px;padding:0 6px}.cal-d.c3 span{color:var(--mut)}
+.cal-d.c0 span{background:var(--b2b);color:var(--b2t)}.cal-d.c1 span{background:var(--b0b);color:var(--b0t)}.cal-d.c2 span{background:#7f1d1d;color:#fecaca}
+.cal-d.past{opacity:.45}.cal-d.hoje{outline:2px solid var(--pri);outline-offset:1px}.cal-d:hover:not(.fer){border-color:var(--pri)}
+.cal-d.top{background:#b91c1c;border-color:#ef4444;color:#fff;box-shadow:0 0 0 2px rgba(239,68,68,.35)}.cal-d.top span{background:rgba(255,255,255,.25);color:#fff}
+.cal-d.fer{border-style:dashed;background:transparent;cursor:default;min-height:38px}
+.lg{border-radius:99px;padding:1px 8px;font-size:11px;margin-left:4px}.lg.c0{background:var(--b2b);color:var(--b2t)}.lg.c1{background:var(--b0b);color:var(--b0t)}.lg.c2{background:#7f1d1d;color:#fecaca}.lg.top{background:#b91c1c;color:#fff}
 /* menu em caixinhas coloridas */
 .hnw{background:rgba(0,0,0,.2)}
 header nav{gap:3px;padding:9px 0}
@@ -271,7 +281,7 @@ function normalizar(d){
   const s=d.seq||{};
   o.seq={cliente:Math.max(+s.cliente||0,mx(o.clientes)),pedido:Math.max(+s.pedido||0,mx(o.pedidos)),hist:Math.max(+s.hist||0,mx(o.historico))};
   o.clientes.forEach(c=>{c.id=+c.id;c.nome=c.nome||'';c.telefone=c.telefone||'';c.observacao=c.observacao||'';c.pendencia=c.pendencia||'';c.criado_em=c.criado_em||agora()});
-  o.pedidos.forEach(p=>{p.id=+p.id;p.cliente_id=+p.cliente_id;p.item=p.item||'';p.tamanho=p.tamanho||'';p.quantidade=+p.quantidade||1;p.observacao=p.observacao||'';p.pendencia=p.pendencia||'';p.motivo_cancelamento=p.motivo_cancelamento||'';p.status=STATUS.indexOf(p.status)>-1?p.status:'Recebido';p.criado_em=p.criado_em||agora();p.atualizado_em=p.atualizado_em||p.criado_em;p.entregue_em=p.entregue_em||null;p.previsao_entrega=p.previsao_entrega||null});
+  o.pedidos.forEach(p=>{p.id=+p.id;p.cliente_id=+p.cliente_id;p.item=p.item||'';p.tamanho=p.tamanho||'';p.quantidade=+p.quantidade||1;p.observacao=p.observacao||'';p.pendencia=p.pendencia||'';p.motivo_cancelamento=p.motivo_cancelamento||'';p.retirado_por=p.retirado_por||'';p.retirada_tipo=p.retirada_tipo||'';p.status=STATUS.indexOf(p.status)>-1?p.status:'Recebido';p.criado_em=p.criado_em||agora();p.atualizado_em=p.atualizado_em||p.criado_em;p.entregue_em=p.entregue_em||null;p.previsao_entrega=p.previsao_entrega||null});
   o.historico.forEach(h=>{h.id=+h.id;h.cliente_id=h.cliente_id==null?null:+h.cliente_id;h.pedido_id=h.pedido_id==null?null:+h.pedido_id;h.detalhe=h.detalhe||'';h.data=h.data||agora()});
   return o;
 }
@@ -369,17 +379,56 @@ const atrasado=p=>!!(p.previsao_entrega&&p.status!=='Entregue'&&p.status!=='Canc
 const CAP_DIA=8;
 const cargaDia=iso=>DB.pedidos.filter(p=>p.status!=='Cancelado'&&(p.previsao_entrega||'').slice(0,10)===iso).length;
 const cargaHTML=iso=>{if(!iso)return '';const n=cargaDia(iso);if(!n)return '';const c=n>=CAP_DIA?'c2':n>=CAP_DIA-2?'c1':'c0';return '<div class="carga '+c+'" title="Máximo de '+CAP_DIA+' pedidos por dia">'+n+'/'+CAP_DIA+' pedido(s) neste dia'+(n>=CAP_DIA?' · LOTADO':'')+'</div>'};
-function agendaHTML(shown,off){
-  const h0=hoje(),cnt={};DB.pedidos.forEach(p=>{if(p.status==='Cancelado')return;const d=(p.previsao_entrega||'').slice(0,10);if(d>=h0)cnt[d]=(cnt[d]||0)+1});
-  let top=null;Object.keys(cnt).sort().forEach(d=>{if(!top||cnt[d]>cnt[top])top=d});
-  const wd=d=>new Date(d+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'short'}).replace('.',''),dias=[];for(let i=0;i<14;i++)dias.push(somaDia(h0,i));
-  return '<div class="noprint" style="margin:6px 0 12px">'+(top?'<div style="margin-bottom:8px"><b>Dia mais cheio:</b> '+dia(top)+' ('+wd(top)+') — <b>'+cnt[top]+' pedido(s)</b>'+(cnt[top]>=CAP_DIA?' · lotado':'')+' <button class="btn sm sec" data-act="diaIr" data-d="'+top+'" data-off="'+off+'">Ver este dia</button></div>':'')+
-   '<div class="mut" style="font-size:12px;margin-bottom:4px">Pedidos por dia de retirada (máximo '+CAP_DIA+' por dia):</div><div style="display:flex;flex-wrap:wrap;gap:6px">'+
-   dias.map(d=>{const n=cnt[d]||0,c=n>=CAP_DIA?'c2':n>=CAP_DIA-2?'c1':n?'c0':'c3';return '<button class="chipcat'+(d===shown?' on':'')+'" data-act="diaIr" data-d="'+d+'" data-off="'+off+'" title="'+n+' pedido(s) em '+dia(d)+'">'+d.slice(8)+'/'+d.slice(5,7)+' <span class="cc '+c+'">'+n+'/'+CAP_DIA+'</span></button>'}).join('')+'</div></div>';
+// Dias sem serviço além de sábado, domingo e feriados: escreva aqui no formato 'AAAA-MM-DD', ex.: ['2026-12-24']
+const FERIADOS_EXTRA=[];
+function pascoa(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451);return new Date(y,Math.floor((h+l-7*m+114)/31)-1,((h+l-7*m+114)%31)+1,12)}
+const _fer={};
+function feriadosDoAno(y){
+  if(_fer[y])return _fer[y];const f={},add=(m,d,n)=>{f[y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0')]=n};
+  add(1,1,'Confraternização Universal');add(4,21,'Tiradentes / Aniversário de Brasília');add(5,1,'Dia do Trabalho');add(9,7,'Independência do Brasil');add(10,12,'Nossa Senhora Aparecida');add(11,2,'Finados');add(11,15,'Proclamação da República');add(11,20,'Consciência Negra');add(11,30,'Dia do Evangélico (DF)');add(12,25,'Natal');
+  const e=pascoa(y);e.setDate(e.getDate()-2);add(e.getMonth()+1,e.getDate(),'Sexta-feira da Paixão');
+  return _fer[y]=f;
+}
+const feriadoDe=iso=>feriadosDoAno(+iso.slice(0,4))[iso]||(FERIADOS_EXTRA.indexOf(iso)>-1?'Dia sem serviço':'');
+const dow=iso=>(new Date(iso+'T12:00:00').getDay()+6)%7;
+const diaUtil=iso=>dow(iso)<5&&!feriadoDe(iso);
+const SEM=['seg','ter','qua','qui','sex','sáb','dom'],MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+let CAL_OFF=0;
+function calMes(y,m,cnt,max){
+  const ult=new Date(y,m+1,0).getDate(),hj=hoje();let cel='',tot=0,prim=true;
+  for(let d=1;d<=ult;d++){
+    const iso=y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'),w=dow(iso),n=cnt[iso]||0;tot+=n;
+    if(w>=5)continue;
+    if(prim){cel+='<i></i>'.repeat(w);prim=false}
+    const fer=feriadoDe(iso);
+    if(fer){cel+='<div class="cal-d fer" title="'+esc(fer)+'"></div>';continue}
+    const c=n>=CAP_DIA?'c2':n>=CAP_DIA-2&&n>0?'c1':n?'c0':'c3';
+    cel+='<button class="cal-d '+c+(max>0&&n===max&&iso>=hj?' top':'')+(iso<hj?' past':'')+(iso===hj?' hoje':'')+'" data-act="diaPainel" data-d="'+iso+'" title="'+n+' pedido(s) em '+dia(iso)+'"><b>'+String(d).padStart(2,'0')+'</b><span>'+n+'/'+CAP_DIA+'</span></button>';
+  }
+  return '<div class="calm"><div class="calh"><b>'+MESES[m]+' '+y+'</b><span class="mut">'+tot+' pedido(s)</span></div><div class="calw"><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span></div><div class="calg">'+cel+'</div></div>';
 }
 function painelAgenda(){
-  const h=agendaHTML('',0).replace(/data-act="diaIr"/g,'data-act="diaPainel"');
-  return '<div class="card noprint" style="padding:14px 16px;margin-bottom:14px"><h2 style="margin:0 0 6px;display:flex;align-items:center;gap:8px">'+ICO.cal+' Pedidos por dia</h2>'+h+'</div>';
+  const cnt={};DB.pedidos.forEach(p=>{if(p.status==='Cancelado')return;const d=(p.previsao_entrega||'').slice(0,10);if(d)cnt[d]=(cnt[d]||0)+1});
+  const hj=hoje();let max=0,fora=0;
+  Object.keys(cnt).forEach(d=>{if(d<hj)return;if(diaUtil(d)){if(cnt[d]>max)max=cnt[d]}else fora+=cnt[d]});
+  const tops=max?Object.keys(cnt).filter(d=>d>=hj&&diaUtil(d)&&cnt[d]===max).sort():[];
+  const base=new Date();base.setDate(1);base.setMonth(base.getMonth()+CAL_OFF);
+  const ms=[0,1,2].map(i=>{const d=new Date(base.getFullYear(),base.getMonth()+i,1);return calMes(d.getFullYear(),d.getMonth(),cnt,max)}).join('');
+  const um=tops.length===1,verb=d=>'<button class="btn sm sec" data-act="diaPainel" data-d="'+d+'">'+(um?'Ver este dia':'Ver '+d.slice(8)+'/'+d.slice(5,7))+'</button>';
+  return '<div class="card noprint" style="padding:14px 16px;margin-bottom:14px"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between"><h2 style="margin:0;display:flex;align-items:center;gap:8px">'+ICO.cal+' Pedidos por dia</h2>'+
+   '<div style="display:flex;gap:6px"><button class="btn sm sec" data-act="calAnt" title="Mês anterior">◀</button><button class="btn sm sec" data-act="calHoje">Este mês</button><button class="btn sm sec" data-act="calProx" title="Próximo mês">▶</button></div></div>'+
+   (tops.length?'<div style="margin:8px 0"><b>'+(um?'Dia mais cheio':'Dias mais cheios')+':</b> '+tops.slice(0,6).map(d=>dia(d)+' ('+SEM[dow(d)]+')').join(' e ')+(tops.length>6?' e mais '+(tops.length-6):'')+' — <b>'+max+' pedido(s)</b>'+(um?'':' cada')+(max>=CAP_DIA?' · lotado':'')+' &nbsp;'+tops.slice(0,6).map(verb).join(' ')+'</div>':'<div class="mut" style="margin:8px 0">Nenhum pedido marcado daqui para frente.</div>')+
+   '<div class="mut" style="font-size:12px">Só dias úteis (sem sábado, domingo e feriados). Máximo de '+CAP_DIA+' pedidos por dia. <span class="lg c0">poucos</span> <span class="lg c1">quase lotado</span> <span class="lg c2">lotado</span> <span class="lg top">mais cheio</span></div>'+
+   '<div class="cals">'+ms+'</div>'+
+   (fora?'<div class="mut" style="margin-top:8px;font-size:12px">⚠ '+fora+' pedido(s) marcado(s) para sábado, domingo ou feriado não aparecem no calendário. Edite a data de retirada deles.</div>':'')+'</div>';
+}
+const retiradaHTML=p=>p.retirado_por?'<div class="mut" style="font-size:12px;white-space:normal">Retirado por: <b>'+esc(p.retirado_por)+'</b>'+(p.retirada_tipo==='cliente'?' (o próprio cliente)':'')+'</div>':'';
+function selDia(nome,valor,attrs){
+  valor=(valor||'').slice(0,10);const h=hoje(),dias=[];
+  for(let i=0;i<200;i++){const d=somaDia(h,i);if(diaUtil(d))dias.push(d)}
+  if(valor&&dias.indexOf(valor)<0){dias.push(valor);dias.sort()}
+  return '<select name="'+nome+'" '+(attrs||'')+'><option value="">— sem data —</option>'+dias.map(d=>{const n=cargaDia(d);
+    return '<option value="'+d+'"'+(d===valor?' selected':'')+'>'+SEM[dow(d)]+' '+dia(d)+(n?' — '+n+'/'+CAP_DIA+' pedidos'+(n>=CAP_DIA?' (lotado)':''):'')+(diaUtil(d)?'':' ⚠ '+(feriadoDe(d)||'fim de semana'))+'</option>'}).join('')+'</select>';
 }
 function previsaoHTML(p,comIcone){const r=previsaoBase(p,comIcone);return p.previsao_entrega&&p.status!=='Cancelado'?r+cargaHTML(p.previsao_entrega.slice(0,10)):r}
 function previsaoBase(p,comIcone){
@@ -422,7 +471,7 @@ function vPainel(){
   }).join('');
   const ent=DB.pedidos.filter(p=>p.status==='Entregue').sort((a,b)=>(b.entregue_em||'')<(a.entregue_em||'')?-1:1).slice(0,8);
   const entHTML=ent.map(p=>{const c=cli(p.cliente_id)||{nome:'?'};
-    return '<tr><td><a href="#/clientes/'+p.cliente_id+'">'+esc(c.nome)+'</a></td><td>'+p.quantidade+'x '+esc(p.item)+' '+esc(p.tamanho)+'</td><td>'+fmt(p.entregue_em)+' <a class="mut" href="#/pedidos/'+p.id+'/editar'+lnkVoltar('/')+'">'+ICO.edit+' editar</a></td></tr>'}).join('')||'<tr><td colspan="3" class="mut">Nenhuma entrega registrada.</td></tr>';
+    return '<tr><td><a href="#/clientes/'+p.cliente_id+'">'+esc(c.nome)+'</a></td><td>'+p.quantidade+'x '+esc(p.item)+' '+esc(p.tamanho)+'</td><td>'+fmt(p.entregue_em)+retiradaHTML(p)+' <a class="mut" href="#/pedidos/'+p.id+'/editar'+lnkVoltar('/')+'">'+ICO.edit+' editar</a></td></tr>'}).join('')||'<tr><td colspan="3" class="mut">Nenhuma entrega registrada.</td></tr>';
   return painelAgenda()+'<div class="stats">'+kpis+'</div><div class="grid g3">'+cols+'</div>'+
     '<div class="card"><h2>Últimas entregas</h2><table><tr><th>Cliente</th><th>Item</th><th>Entregue em</th></tr>'+entHTML+'</table></div>';
 }
@@ -453,7 +502,7 @@ function vClienteForm(c){
     '<label>Descrição / observação do pedido</label><textarea name="obs_'+p.id+'" rows="2">'+esc(p.observacao)+'</textarea>'+
     '<label><i class="dot"></i>Tem alguma pendência neste pedido?</label><select name="pt_'+p.id+'" data-chg="pendTem" data-box="pb_'+p.id+'"><option value="nao">Não</option><option value="sim"'+(p.pendencia?' selected':'')+'>Sim</option></select><div id="pb_'+p.id+'" style="display:'+(p.pendencia?'block':'none')+'"><label>Qual é a pendência?</label><input name="pd_'+p.id+'" maxlength="200" value="'+esc(p.pendencia||'')+'"></div>'+
     '<div class="row"><div class="sp"><label>Entrada</label><input type="date" name="entrada_'+p.id+'" value="'+esc((p.criado_em||'').slice(0,10))+'"></div>'+
-    '<div class="sp"><label>Previsão de entrega</label><input type="date" name="previsao_'+p.id+'" value="'+esc(p.previsao_entrega||'')+'"></div>'+
+    '<div class="sp"><label>Previsão de entrega</label>'+selDia('previsao_'+p.id,p.previsao_entrega)+'</div>'+
     (p.status==='Entregue'?'<div class="sp"><label>Entregue em</label><input type="datetime-local" name="entregue_'+p.id+'" value="'+dtl(p.entregue_em)+'"></div>':'')+
     '</div></div>').join('')+'</div>'):'';
   return '<h1>'+(novo?'Novo cliente':'Editar cadastro')+'</h1><div id="erro"></div>'+
@@ -472,7 +521,7 @@ function vClienteDetalhe(id){
   const ps=pedidosDe(id).sort((a,b)=>a.criado_em<b.criado_em?1:-1);
   const hist=DB.historico.filter(h=>h.cliente_id===c.id).sort((a,b)=>b.id-a.id);
   const abertos=ps.filter(p=>p.status!=='Entregue'&&p.status!=='Cancelado').length;
-  const linhas=ps.map(p=>'<tr><td>'+(p.pendencia?'<i class="dot" title="Falta: '+esc(p.pendencia)+'"></i>':'')+esc(p.item)+(p.pendencia?'<div style="color:var(--pend);font-size:13px">Falta: '+esc(p.pendencia)+'</div>':'')+(p.observacao?'<ul class="mut" style="margin:4px 0 0;padding-left:18px">'+p.observacao.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'')+'</td><td>'+esc(p.tamanho)+'</td><td>'+p.quantidade+'</td><td>'+badge(p.status)+(p.status==='Cancelado'&&p.motivo_cancelamento?'<div class="mut" style="font-size:12px;white-space:normal;max-width:220px">Motivo: '+esc(p.motivo_cancelamento)+'</div>':'')+'</td><td>'+dia(p.criado_em)+'</td><td>'+previsaoHTML(p,false)+'</td><td>'+fmt(p.entregue_em)+'</td>'+
+  const linhas=ps.map(p=>'<tr><td>'+(p.pendencia?'<i class="dot" title="Falta: '+esc(p.pendencia)+'"></i>':'')+esc(p.item)+(p.pendencia?'<div style="color:var(--pend);font-size:13px">Falta: '+esc(p.pendencia)+'</div>':'')+(p.observacao?'<ul class="mut" style="margin:4px 0 0;padding-left:18px">'+p.observacao.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'')+'</td><td>'+esc(p.tamanho)+'</td><td>'+p.quantidade+'</td><td>'+badge(p.status)+(p.status==='Cancelado'&&p.motivo_cancelamento?'<div class="mut" style="font-size:12px;white-space:normal;max-width:220px">Motivo: '+esc(p.motivo_cancelamento)+'</div>':'')+'</td><td>'+dia(p.criado_em)+'</td><td>'+previsaoHTML(p,false)+'</td><td>'+fmt(p.entregue_em)+retiradaHTML(p)+'</td>'+
     '<td><div class="row"><a class="btn sm sec" href="#/pedidos/'+p.id+'/editar'+lnkVoltar('/clientes/'+c.id)+'">Editar</a>'+
     '<select data-chg="status" data-id="'+p.id+'" style="width:auto;padding:3px">'+STATUS.map(s=>'<option'+(s===p.status?' selected':'')+'>'+esc(s)+'</option>').join('')+'</select></div></td></tr>').join('')||'<tr><td colspan="8" class="mut">Sem pedidos.</td></tr>';
   const hl=hist.map(h=>'<tr><td style="white-space:nowrap">'+fmt(h.data)+'</td><td><b>'+esc(h.acao)+'</b><br><span class="mut">'+esc(h.detalhe)+'</span></td></tr>').join('');
@@ -491,7 +540,7 @@ function vPedidoForm(p,q){
   if(novo){
     const sel=q&&+q.get('cliente_id');const cc=sel?cli(sel):null;cidAberto=cc?cc.id:'';
     v={cliente_nome:cc?cc.nome:'',item:'Camisa',tamanho:'',quantidade:1,criado_em:hoje(),previsao_entrega:'',observacao:'',pendencia:''};
-  }else v={item:p.item,tamanho:p.tamanho,quantidade:p.quantidade,criado_em:(p.criado_em||'').slice(0,10),previsao_entrega:p.previsao_entrega||'',observacao:p.observacao,entregue_em:dtl(p.entregue_em)};
+  }else v={retirado_por:p.retirado_por,item:p.item,tamanho:p.tamanho,quantidade:p.quantidade,criado_em:(p.criado_em||'').slice(0,10),previsao_entrega:p.previsao_entrega||'',observacao:p.observacao,entregue_em:dtl(p.entregue_em)};
   return '<h1>'+(novo?'Novo pedido':'Editar pedido')+'</h1><div id="erro"></div>'+
     '<form class="card" data-form="'+(novo?'pedidoNovo':'pedidoEditar')+'" data-id="'+(novo?'':p.id)+'" data-cid="'+cidAberto+'" data-voltar="'+esc(voltar)+'" style="max-width:520px">'+
     (novo?'<label>Cliente * (digite o nome; se ainda não existir, é cadastrado automaticamente)</label>'+
@@ -506,9 +555,9 @@ function vPedidoForm(p,q){
     '<div class="sp"><label>Quantidade</label><input name="quantidade" type="number" min="1" value="'+v.quantidade+'"></div></div>'+
     (novo?'<label>Situação do pedido (em qual coluna entra)</label><select name="status">'+STATUS.map(x=>'<option'+(x==='Recebido'?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select>':'')+
     '<div class="row">'+(novo?'':'<div class="sp"><label>Data de entrada na loja</label><input type="date" name="criado_em" value="'+esc(v.criado_em)+'"></div>')+
-    '<div class="sp"><label>Data de retirada (previsão)</label><input type="date" name="previsao_entrega" data-chg="cargaForm" value="'+esc(v.previsao_entrega)+'"><div id="carga-hint">'+cargaHTML((v.previsao_entrega||'').slice(0,10))+'</div></div></div>'+
+    '<div class="sp"><label>Data de retirada (previsão)</label>'+selDia('previsao_entrega',v.previsao_entrega,'data-chg="cargaForm"')+'<div id="carga-hint">'+cargaHTML((v.previsao_entrega||'').slice(0,10))+'</div></div></div>'+
     (novo?'<p class="mut">A data de entrada é salva automaticamente com o dia de hoje. A data de retirada pode ser alterada depois.</p>':'')+
-    (!novo&&p.status==='Entregue'?'<label>Data e hora em que foi entregue ao cliente</label><input type="datetime-local" name="entregue_em" value="'+esc(v.entregue_em)+'">':'')+
+    (!novo&&p.status==='Entregue'?'<label>Data e hora em que foi entregue ao cliente</label><input type="datetime-local" name="entregue_em" value="'+esc(v.entregue_em)+'"><label>Retirado por (em branco = o próprio cliente)</label><input name="retirado_por" maxlength="120" value="'+esc(v.retirado_por||'')+'">':'')+
     '<label><i class="dot"></i>Tem alguma pendência? Se tiver, descreva qual (deixe em branco se não)</label><input name="pendencia" maxlength="200" value="'+esc(v.pendencia||'')+'">'+
     '<label>Descrição / observação do pedido</label><textarea name="observacao" rows="3">'+esc(v.observacao)+'</textarea>'+
     (novo?'':'<p class="mut">Cada alteração fica registrada no histórico, com o valor antigo e o novo.</p>')+
@@ -683,6 +732,22 @@ const ir=h=>{if(location.hash===h)render();else location.hash=h};
 
 /* ======================= ações ======================= */
 function erroForm(html){const e=$('#erro');e.innerHTML='<div class="card erro" style="max-width:760px"><b>'+ICO.warn+' '+html+'</b></div>';window.scrollTo(0,0)}
+function fechaRet(){const m=$('#md-ret');if(m)m.remove()}
+function abrirRetirada(id,volta){
+  const p=ped(id);if(!p)return;const c=cli(p.cliente_id)||{nome:'?'};
+  let m=$('#md-ret');if(!m){m=document.createElement('div');m.id='md-ret';document.body.appendChild(m)}
+  m.dataset.id=id;m.dataset.volta=volta||'';m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:14px;z-index:200';
+  m.innerHTML='<div class="card" style="max-width:440px;width:100%;margin:0"><h3 style="margin:0 0 4px">Confirmar entrega</h3><div class="mut" style="margin-bottom:10px">'+esc(c.nome)+' · '+esc(p.quantidade+'x '+p.item)+'</div><label>Quem fez a retirada?</label><input id="ret-quem" maxlength="120" autocomplete="off" placeholder="Deixe em branco se foi o próprio cliente"><div class="mut" style="margin-top:6px;font-size:13px">Em branco, fica registrado que o próprio cliente retirou: <b>'+esc(c.nome)+'</b>.</div><div class="row" style="margin-top:12px"><button class="btn" data-act="retOk">Confirmar entrega</button><button class="btn sec" data-act="retVoltar">Voltar</button></div></div>';
+  setTimeout(()=>{const t=$('#ret-quem');if(t)t.focus()},30);
+}
+function confirmarEntrega(id,quem){
+  const p=ped(id);if(!p||p.status==='Entregue')return;const c=cli(p.cliente_id)||{nome:''};
+  const proprio=!quem||norm(quem)===norm(c.nome),nome=proprio?c.nome:quem,t=agora(),old=p.status;
+  p.status='Entregue';p.atualizado_em=t;p.entregue_em=t;p.retirado_por=nome;p.retirada_tipo=proprio?'cliente':'outra pessoa';
+  if(old==='Cancelado'){p.motivo_cancelamento='';p.cancelado_em=null}
+  log('Status alterado',p.item+': '+old+' → Entregue · Retirado por: '+nome+(proprio?' (o próprio cliente)':' (outra pessoa)'),p.cliente_id,p.id);
+  salvar();
+}
 function fechaCancel(){const m=$('#md-canc');if(m)m.remove()}
 function abrirCancelar(id){
   const p=ped(id);if(!p)return;const c=cli(p.cliente_id)||{nome:'?'};
@@ -702,7 +767,7 @@ function mudarStatus(pid,novo,deSelect){
   if(deSelect){if(!confirm('Alterar o status de "'+p.item+'" para "'+novo+'"?')){render();return}}
   else if(novo==='Entregue'&&!confirm('Confirmar entrega ao cliente?'))return;
   const t=agora(),old=p.status;
-  p.status=novo;p.atualizado_em=t;p.entregue_em=novo==='Entregue'?t:null;if(old==='Cancelado'){p.motivo_cancelamento='';p.cancelado_em=null}
+  p.status=novo;p.atualizado_em=t;p.entregue_em=novo==='Entregue'?t:null;if(old==='Cancelado'){p.motivo_cancelamento='';p.cancelado_em=null}if(old==='Entregue'){p.retirado_por='';p.retirada_tipo=''}
   log('Status alterado',p.item+': '+old+' → '+novo,p.cliente_id,p.id);
   salvar();
 }
@@ -720,6 +785,9 @@ function apagarCliente(id){
 }
 
 const ACTS={
+  calAnt:()=>{CAL_OFF--;render()},calProx:()=>{CAL_OFF++;render()},calHoje:()=>{CAL_OFF=0;render()},
+  retVoltar:()=>fechaRet(),
+  retOk:()=>{const m=$('#md-ret');if(!m)return;const id=+m.dataset.id,volta=m.dataset.volta,q=(($('#ret-quem')||{value:''}).value||'').trim();confirmarEntrega(id,q);fechaRet();const v=safeVoltar(volta);if(v)ir('#'+v);else render()},
   diaPainel:t=>{const d=t.dataset.d;DIA_SEL=d!==hoje()?d:null;location.hash='#/hoje'},
   cancelar:t=>abrirCancelar(+t.dataset.id),
   cancelVoltar:()=>fechaCancel(),
@@ -729,7 +797,7 @@ const ACTS={
   catLimpar:()=>{CAT_Q='';CAT_ST='';render()},
   resolverCli:t=>{const c=cli(+t.dataset.id);if(!c)return;log('Pendência resolvida','Faltava: '+c.pendencia,c.id,null);c.pendencia='';salvar();render()},
   resolver:t=>{const p=ped(+t.dataset.id);if(!p)return;log('Pendência resolvida','Faltava: '+p.pendencia,p.cliente_id,p.id);p.pendencia='';p.atualizado_em=agora();salvar();render()},
-  status:t=>{mudarStatus(+t.dataset.id,t.dataset.to,false);const v=safeVoltar(t.dataset.volta);if(v)ir('#'+v);else render()},
+  status:t=>{if(t.dataset.to==='Entregue'){abrirRetirada(+t.dataset.id,t.dataset.volta);return}mudarStatus(+t.dataset.id,t.dataset.to,false);const v=safeVoltar(t.dataset.volta);if(v)ir('#'+v);else render()},
   apagar:t=>apagarCliente(+t.dataset.id),
   diaHoje:()=>{DIA_SEL=null;render()},
   diaAnt:()=>{DIA_SEL=somaDia(DIA_SEL||hoje(),-1);render()},
@@ -740,13 +808,13 @@ const CHG={
   catStatus:t=>{CAT_ST=t.value;render()},
   diaSel:t=>{const b=t.value?somaDia(t.value,-(+t.dataset.off||0)):'';DIA_SEL=b&&b!==hoje()?b:null;render()},
   pendTem:t=>{$('#'+(t.dataset.box||'pendbox')).style.display=t.value==='sim'?'block':'none'},
-  status:t=>{if(t.value==='Cancelado'){abrirCancelar(+t.dataset.id);render();return}mudarStatus(+t.dataset.id,t.value,true);render()},
+  status:t=>{if(t.value==='Cancelado'){abrirCancelar(+t.dataset.id);render();return}if(t.value==='Entregue'){abrirRetirada(+t.dataset.id,'');render();return}mudarStatus(+t.dataset.id,t.value,true);render()},
   cargaForm:t=>{const h=$('#carga-hint');if(h)h.innerHTML=cargaHTML(t.value)},
   itemSel:t=>{$('#outro').style.display=t.value==='Outro'?'block':'none'},
   imprimirFiltro:t=>ir('#/imprimir'+(t.value?'?status='+encodeURIComponent(t.value):''))
 };
 
-['status','apagar','resolver','resolverCli','cancelOk'].forEach(k=>{ACTS[k]=mut(ACTS[k])});
+['status','apagar','resolver','resolverCli','cancelOk','retOk'].forEach(k=>{ACTS[k]=mut(ACTS[k])});
 CHG.status=mut(CHG.status);
 
 const FORMS={
@@ -814,10 +882,11 @@ const FORMS={
     let n;
     try{n={item:clean(f.item.value)||p.item,tamanho:clean(f.tamanho.value),quantidade:qtdNum(f.quantidade.value),observacao:f.observacao.value.trim(),pendencia:f.pendencia.value.trim(),
       criado_em:entradaDe(f.criado_em.value,p.criado_em),previsao_entrega:deDia(f.previsao_entrega.value)||'',
-      entregue_em:p.status==='Entregue'?dtlEdit(f.entregue_em.value,p.entregue_em):p.entregue_em}}
+      entregue_em:p.status==='Entregue'?dtlEdit(f.entregue_em.value,p.entregue_em):p.entregue_em,
+      retirado_por:p.status==='Entregue'?(f.retirado_por.value.trim()||(cli(p.cliente_id)||{}).nome||''):p.retirado_por}}
     catch(e){return erroForm('Data ou quantidade inválida.')}
-    const m=diff(p,n,{item:'Item',tamanho:'Tamanho',quantidade:'Qtd.',observacao:'Obs.',pendencia:'Falta',criado_em:'Data de entrada',previsao_entrega:'Previsão de entrega',entregue_em:'Data da entrega'});
-    if(m){p.item=n.item;p.tamanho=n.tamanho;p.quantidade=n.quantidade;p.observacao=n.observacao;p.pendencia=n.pendencia;p.criado_em=n.criado_em;p.previsao_entrega=n.previsao_entrega||null;p.entregue_em=n.entregue_em||null;p.atualizado_em=agora();
+    const m=diff(p,n,{item:'Item',tamanho:'Tamanho',quantidade:'Qtd.',observacao:'Obs.',pendencia:'Falta',criado_em:'Data de entrada',previsao_entrega:'Previsão de entrega',entregue_em:'Data da entrega',retirado_por:'Retirado por'});
+    if(m){p.retirado_por=n.retirado_por;if(p.status==='Entregue')p.retirada_tipo=norm(n.retirado_por)===norm((cli(p.cliente_id)||{}).nome)?'cliente':'outra pessoa';p.item=n.item;p.tamanho=n.tamanho;p.quantidade=n.quantidade;p.observacao=n.observacao;p.pendencia=n.pendencia;p.criado_em=n.criado_em;p.previsao_entrega=n.previsao_entrega||null;p.entregue_em=n.entregue_em||null;p.atualizado_em=agora();
       log('Pedido editado',m,p.cliente_id,p.id);salvar()}
     ir('#'+(safeVoltar(f.dataset.voltar)||'/clientes/'+p.cliente_id));
   }
@@ -834,7 +903,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('input',e=>{if(e.target.id==='cat-busca'){CAT_Q=e.target.value;render();const i=$('#cat-busca');if(i){i.focus();const n=i.value.length;i.setSelectionRange(n,n)}return}if(e.target.id==='imp-busca'){IMP_Q=e.target.value;render();const i=$('#imp-busca');if(i){i.focus();const n=i.value.length;i.setSelectionRange(n,n)}return}if(e.target.dataset&&e.target.dataset.inp==='dica')atualizarDica();if(e.target.closest&&e.target.closest('form[data-form]'))formSujo=true});
 document.addEventListener('submit',e=>{const f=e.target;if(f.dataset&&FORMS[f.dataset.form]){e.preventDefault();FORMS[f.dataset.form](f)}});
 document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.k){if(d.open)ABERTOS.add(d.dataset.k);else ABERTOS.delete(d.dataset.k)}},true);
-document.addEventListener('keydown',e=>{if(e.key==='Escape')fechaCancel()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){fechaCancel();fechaRet()}if(e.key==='Enter'&&e.target&&e.target.id==='ret-quem'){e.preventDefault();const b=document.querySelector('[data-act=retOk]');if(b)b.click()}});
 window.addEventListener('hashchange',()=>{if(!/^#\/imprimir/.test(location.hash))IMP_Q='';if(!/^#\/categoria/.test(location.hash)){CAT_Q='';CAT_ST=''}if(!/[?&]q=/.test(location.hash)){const b=$('#busca-topo'),sg=$('#sug');if(b)b.value='';if(sg){sg.hidden=true;sg.innerHTML=''}}render()});
 $('#btn-tema').addEventListener('click',()=>{
   const h=document.documentElement,n=h.getAttribute('data-tema')==='claro'?'escuro':'claro';
