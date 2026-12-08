@@ -155,6 +155,7 @@ header nav a[data-nav="/categoria"]{--c:#0891b2}
 .cal-d.past{opacity:.45}.cal-d.hoje{outline:2px solid var(--pri);outline-offset:1px}.cal-d:hover:not(.fer){border-color:var(--pri)}
 .cal-d.top{background:#b91c1c;border-color:#ef4444;color:#fff;box-shadow:0 0 0 2px rgba(239,68,68,.35)}.cal-d.top span{background:rgba(255,255,255,.25);color:#fff}
 .cal-d.fer{border-style:dashed;background:transparent;cursor:default;min-height:38px}
+.cal-d.fer.has{cursor:pointer;border-color:#f59e0b}.cal-d.fer.has:hover{border-color:var(--pri)}.cal-d small{font-size:9px;color:#f59e0b;line-height:1}
 .lg{border-radius:99px;padding:1px 8px;font-size:11px;margin-left:4px}.lg.c0{background:var(--b2b);color:var(--b2t)}.lg.c1{background:var(--b0b);color:var(--b0t)}.lg.c2{background:#7f1d1d;color:#fecaca}.lg.top{background:#b91c1c;color:#fff}
 /* menu em caixinhas coloridas */
 .hnw{background:rgba(0,0,0,.2)}
@@ -397,11 +398,15 @@ let CAL_OFF=0;
 function calMes(y,m,cnt,max){
   const ult=new Date(y,m+1,0).getDate(),hj=hoje();let cel='',tot=0,prim=true;
   for(let d=1;d<=ult;d++){
-    const iso=y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'),w=dow(iso),n=cnt[iso]||0;tot+=n;
+    const iso=y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'),w=dow(iso),n=cnt[iso]||0;
     if(w>=5)continue;
+    tot+=n;
     if(prim){cel+='<i></i>'.repeat(w);prim=false}
     const fer=feriadoDe(iso);
-    if(fer){cel+='<div class="cal-d fer" title="'+esc(fer)+'"></div>';continue}
+    if(fer){
+      if(!n){cel+='<div class="cal-d fer" title="'+esc(fer)+'"></div>';continue}
+      const cf=n>=CAP_DIA?'c2':n>=CAP_DIA-2?'c1':'c0';
+      cel+='<button class="cal-d fer has '+cf+(iso<hj?' past':'')+'" data-act="diaPainel" data-d="'+iso+'" title="Feriado: '+esc(fer)+' — '+n+' pedido(s) em '+dia(iso)+'"><b>'+String(d).padStart(2,'0')+'</b><span>'+n+'/'+CAP_DIA+'</span><small>feriado</small></button>';continue}
     const c=n>=CAP_DIA?'c2':n>=CAP_DIA-2&&n>0?'c1':n?'c0':'c3';
     cel+='<button class="cal-d '+c+(max>0&&n===max&&iso>=hj?' top':'')+(iso<hj?' past':'')+(iso===hj?' hoje':'')+'" data-act="diaPainel" data-d="'+iso+'" title="'+n+' pedido(s) em '+dia(iso)+'"><b>'+String(d).padStart(2,'0')+'</b><span>'+n+'/'+CAP_DIA+'</span></button>';
   }
@@ -409,8 +414,8 @@ function calMes(y,m,cnt,max){
 }
 function painelAgenda(){
   const cnt={};DB.pedidos.forEach(p=>{if(p.status==='Cancelado')return;const d=(p.previsao_entrega||'').slice(0,10);if(d)cnt[d]=(cnt[d]||0)+1});
-  const hj=hoje();let max=0,fora=0;
-  Object.keys(cnt).forEach(d=>{if(d<hj)return;if(diaUtil(d)){if(cnt[d]>max)max=cnt[d]}else fora+=cnt[d]});
+  const hj=hoje();let max=0;const foraL=[];
+  Object.keys(cnt).forEach(d=>{if(d<hj)return;if(diaUtil(d)){if(cnt[d]>max)max=cnt[d]}else foraL.push(d)});
   const tops=max?Object.keys(cnt).filter(d=>d>=hj&&diaUtil(d)&&cnt[d]===max).sort():[];
   const base=new Date();base.setDate(1);base.setMonth(base.getMonth()+CAL_OFF);
   const ms=[0,1,2].map(i=>{const d=new Date(base.getFullYear(),base.getMonth()+i,1);return calMes(d.getFullYear(),d.getMonth(),cnt,max)}).join('');
@@ -420,7 +425,7 @@ function painelAgenda(){
    (tops.length?'<div style="margin:8px 0"><b>'+(um?'Dia mais cheio':'Dias mais cheios')+':</b> '+tops.slice(0,6).map(d=>dia(d)+' ('+SEM[dow(d)]+')').join(' e ')+(tops.length>6?' e mais '+(tops.length-6):'')+' — <b>'+max+' pedido(s)</b>'+(um?'':' cada')+(max>=CAP_DIA?' · lotado':'')+' &nbsp;'+tops.slice(0,6).map(verb).join(' ')+'</div>':'<div class="mut" style="margin:8px 0">Nenhum pedido marcado daqui para frente.</div>')+
    '<div class="mut" style="font-size:12px">Só dias úteis (sem sábado, domingo e feriados). Máximo de '+CAP_DIA+' pedidos por dia. <span class="lg c0">poucos</span> <span class="lg c1">quase lotado</span> <span class="lg c2">lotado</span> <span class="lg top">mais cheio</span></div>'+
    '<div class="cals">'+ms+'</div>'+
-   (fora?'<div class="mut" style="margin-top:8px;font-size:12px">⚠ '+fora+' pedido(s) marcado(s) para sábado, domingo ou feriado não aparecem no calendário. Edite a data de retirada deles.</div>':'')+'</div>';
+   (foraL.length?'<div class="mut" style="margin-top:8px;font-size:12px">⚠ Pedidos marcados para fim de semana ou feriado: '+foraL.sort().slice(0,10).map(d=>'<button class="btn sm sec" data-act="diaPainel" data-d="'+d+'" title="'+esc(feriadoDe(d)||'fim de semana')+'">'+dia(d).slice(0,5)+' ('+SEM[dow(d)]+') · '+cnt[d]+'</button>').join(' ')+(foraL.length>10?' e mais '+(foraL.length-10):'')+' — edite a data de retirada deles.</div>':'')+'</div>';
 }
 const retiradaHTML=p=>p.retirado_por?'<div class="mut" style="font-size:12px;white-space:normal">Retirado por: <b>'+esc(p.retirado_por)+'</b>'+(p.retirada_tipo==='cliente'?' (o próprio cliente)':'')+'</div>':'';
 function selDia(nome,valor,attrs){
