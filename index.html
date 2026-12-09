@@ -157,6 +157,12 @@ header nav a[data-nav="/categoria"]{--c:#0891b2}
 .cal-d.fer{border-style:dashed;background:transparent;cursor:default;min-height:38px}
 .cal-d.fer.has{cursor:pointer;border-color:#f59e0b}.cal-d.fer.has:hover{border-color:var(--pri)}.cal-d small{font-size:9px;color:#f59e0b;line-height:1}
 .lg{border-radius:99px;padding:1px 8px;font-size:11px;margin-left:4px}.lg.c0{background:var(--b2b);color:var(--b2t)}.lg.c1{background:var(--b0b);color:var(--b0t)}.lg.c2{background:#7f1d1d;color:#fecaca}.lg.top{background:#b91c1c;color:#fff}
+.cdp{max-width:360px;border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--item)}
+.cdp-sel{font-size:13px;margin-bottom:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.cdp-nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.cdp .calw,.cdp .calg{gap:3px}
+.cdp .cal-d{padding:3px 1px;min-height:36px;border-radius:7px}.cdp .cal-d b{font-size:12px}.cdp .cal-d span{font-size:9.5px;padding:0 4px}
+.cdp .cal-d.sel{outline:2px solid var(--pri);background:var(--pri2)}.cdp .cal-d:disabled{cursor:not-allowed}
 /* menu em caixinhas coloridas */
 .hnw{background:rgba(0,0,0,.2)}
 header nav{gap:3px;padding:9px 0}
@@ -428,13 +434,29 @@ function painelAgenda(){
    (foraL.length?'<div class="mut" style="margin-top:8px;font-size:12px">⚠ Pedidos marcados para fim de semana ou feriado: '+foraL.sort().slice(0,10).map(d=>'<button class="btn sm sec" data-act="diaPainel" data-d="'+d+'" title="'+esc(feriadoDe(d)||'fim de semana')+'">'+dia(d).slice(0,5)+' ('+SEM[dow(d)]+') · '+cnt[d]+'</button>').join(' ')+(foraL.length>10?' e mais '+(foraL.length-10):'')+' — edite a data de retirada deles.</div>':'')+'</div>';
 }
 const retiradaHTML=p=>p.retirado_por?'<div class="mut" style="font-size:12px;white-space:normal">Retirado por: <b>'+esc(p.retirado_por)+'</b>'+(p.retirada_tipo==='cliente'?' (o próprio cliente)':'')+'</div>':'';
-function selDia(nome,valor,attrs){
-  valor=(valor||'').slice(0,10);const h=hoje(),dias=[];
-  for(let i=0;i<200;i++){const d=somaDia(h,i);if(diaUtil(d))dias.push(d)}
-  if(valor&&dias.indexOf(valor)<0){dias.push(valor);dias.sort()}
-  return '<select name="'+nome+'" '+(attrs||'')+'><option value="">— sem data —</option>'+dias.map(d=>{const n=cargaDia(d);
-    return '<option value="'+d+'"'+(d===valor?' selected':'')+'>'+SEM[dow(d)]+' '+dia(d)+(n?' — '+n+'/'+CAP_DIA+' pedidos'+(n>=CAP_DIA?' (lotado)':''):'')+(diaUtil(d)?'':' ⚠ '+(feriadoDe(d)||'fim de semana'))+'</option>'}).join('')+'</select>';
+function cdpSel(valor){
+  if(!valor)return '<span class="mut">Sem data de retirada</span>';
+  const n=cargaDia(valor),ok=diaUtil(valor);
+  return '<b>'+SEM[dow(valor)]+' '+dia(valor)+'</b>'+(n?' — '+n+'/'+CAP_DIA+' pedidos'+(n>=CAP_DIA?' (lotado)':''):'')+(ok?'':' <span style="color:var(--pend)">⚠ '+(feriadoDe(valor)||'fim de semana')+'</span>')+' <button type="button" class="btn sm sec" data-act="cdpLimpar">Sem data</button>';
 }
+function cdpBody(valor,mes){
+  const hj=hoje(),y=+mes.slice(0,4),m=+mes.slice(5,7)-1,ult=new Date(y,m+1,0).getDate(),minMes=(valor&&valor<hj?valor:hj).slice(0,7);
+  let cel='',prim=true;
+  for(let d=1;d<=ult;d++){
+    const iso=mes+'-'+String(d).padStart(2,'0'),w=dow(iso);if(w>=5)continue;
+    if(prim){cel+='<i></i>'.repeat(w);prim=false}
+    const fer=feriadoDe(iso),n=cargaDia(iso);
+    if(fer){cel+='<div class="cal-d fer'+(iso===valor?' sel':'')+'" title="'+esc(fer)+'"></div>';continue}
+    const c=n>=CAP_DIA?'c2':n>=CAP_DIA-2&&n>0?'c1':n?'c0':'c3',pas=iso<hj;
+    cel+='<button type="button" class="cal-d '+c+(iso===valor?' sel':'')+(pas?' past':'')+'" '+(pas&&iso!==valor?'disabled ':'')+'data-act="cdpSel" data-d="'+iso+'" title="'+n+' pedido(s) em '+dia(iso)+'"><b>'+String(d).padStart(2,'0')+'</b><span>'+n+'/'+CAP_DIA+'</span></button>';
+  }
+  return '<div class="cdp-nav"><button type="button" class="btn sm sec" data-act="cdpMes" data-s="-1"'+(mes>minMes?'':' disabled')+' title="Mês anterior">◀</button><b>'+MESES[m]+' '+y+'</b><button type="button" class="btn sm sec" data-act="cdpMes" data-s="1" title="Próximo mês">▶</button></div><div class="calw"><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span></div><div class="calg">'+cel+'</div>';
+}
+function calDia(nome,valor,attrs){
+  valor=(valor||'').slice(0,10);const mes=(valor||hoje()).slice(0,7);
+  return '<div class="cdp" data-mes="'+mes+'"><input type="hidden" name="'+nome+'" value="'+valor+'" '+(attrs||'')+'><div class="cdp-sel">'+cdpSel(valor)+'</div><div class="cdp-body">'+cdpBody(valor,mes)+'</div></div>';
+}
+function cdpRedraw(r){const v=r.querySelector('input').value;r.querySelector('.cdp-sel').innerHTML=cdpSel(v);r.querySelector('.cdp-body').innerHTML=cdpBody(v,r.dataset.mes)}
 function previsaoHTML(p,comIcone){const r=previsaoBase(p,comIcone);return p.previsao_entrega&&p.status!=='Cancelado'?r+cargaHTML(p.previsao_entrega.slice(0,10)):r}
 function previsaoBase(p,comIcone){
   if(!p.previsao_entrega)return comIcone?'<span class="mut">'+ICO.cal+' sem data prevista</span>':'—';
@@ -507,7 +529,7 @@ function vClienteForm(c){
     '<label>Descrição / observação do pedido</label><textarea name="obs_'+p.id+'" rows="2">'+esc(p.observacao)+'</textarea>'+
     '<label><i class="dot"></i>Tem alguma pendência neste pedido?</label><select name="pt_'+p.id+'" data-chg="pendTem" data-box="pb_'+p.id+'"><option value="nao">Não</option><option value="sim"'+(p.pendencia?' selected':'')+'>Sim</option></select><div id="pb_'+p.id+'" style="display:'+(p.pendencia?'block':'none')+'"><label>Qual é a pendência?</label><input name="pd_'+p.id+'" maxlength="200" value="'+esc(p.pendencia||'')+'"></div>'+
     '<div class="row"><div class="sp"><label>Entrada</label><input type="date" name="entrada_'+p.id+'" value="'+esc((p.criado_em||'').slice(0,10))+'"></div>'+
-    '<div class="sp"><label>Previsão de entrega</label>'+selDia('previsao_'+p.id,p.previsao_entrega)+'</div>'+
+    '<div class="sp"><label>Previsão de entrega</label>'+calDia('previsao_'+p.id,p.previsao_entrega)+'</div>'+
     (p.status==='Entregue'?'<div class="sp"><label>Entregue em</label><input type="datetime-local" name="entregue_'+p.id+'" value="'+dtl(p.entregue_em)+'"></div>':'')+
     '</div></div>').join('')+'</div>'):'';
   return '<h1>'+(novo?'Novo cliente':'Editar cadastro')+'</h1><div id="erro"></div>'+
@@ -560,7 +582,7 @@ function vPedidoForm(p,q){
     '<div class="sp"><label>Quantidade</label><input name="quantidade" type="number" min="1" value="'+v.quantidade+'"></div></div>'+
     (novo?'<label>Situação do pedido (em qual coluna entra)</label><select name="status">'+STATUS.map(x=>'<option'+(x==='Recebido'?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select>':'')+
     '<div class="row">'+(novo?'':'<div class="sp"><label>Data de entrada na loja</label><input type="date" name="criado_em" value="'+esc(v.criado_em)+'"></div>')+
-    '<div class="sp"><label>Data de retirada (previsão)</label>'+selDia('previsao_entrega',v.previsao_entrega,'data-chg="cargaForm"')+'<div id="carga-hint">'+cargaHTML((v.previsao_entrega||'').slice(0,10))+'</div></div></div>'+
+    '<div class="sp"><label>Data de retirada (previsão)</label>'+calDia('previsao_entrega',v.previsao_entrega,'data-chg="cargaForm"')+'<div id="carga-hint">'+cargaHTML((v.previsao_entrega||'').slice(0,10))+'</div></div></div>'+
     (novo?'<p class="mut">A data de entrada é salva automaticamente com o dia de hoje. A data de retirada pode ser alterada depois.</p>':'')+
     (!novo&&p.status==='Entregue'?'<label>Data e hora em que foi entregue ao cliente</label><input type="datetime-local" name="entregue_em" value="'+esc(v.entregue_em)+'"><label>Retirado por (em branco = o próprio cliente)</label><input name="retirado_por" maxlength="120" value="'+esc(v.retirado_por||'')+'">':'')+
     '<label><i class="dot"></i>Tem alguma pendência? Se tiver, descreva qual (deixe em branco se não)</label><input name="pendencia" maxlength="200" value="'+esc(v.pendencia||'')+'">'+
@@ -790,6 +812,9 @@ function apagarCliente(id){
 }
 
 const ACTS={
+  cdpMes:t=>{const r=t.closest('.cdp'),a=r.dataset.mes.split('-').map(Number),d=new Date(a[0],a[1]-1+(+t.dataset.s),1);r.dataset.mes=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');cdpRedraw(r)},
+  cdpSel:t=>{const r=t.closest('.cdp'),i=r.querySelector('input');i.value=t.dataset.d;formSujo=true;cdpRedraw(r);i.dispatchEvent(new Event('change',{bubbles:true}))},
+  cdpLimpar:t=>{const r=t.closest('.cdp'),i=r.querySelector('input');i.value='';formSujo=true;cdpRedraw(r);i.dispatchEvent(new Event('change',{bubbles:true}))},
   calAnt:()=>{CAL_OFF--;render()},calProx:()=>{CAL_OFF++;render()},calHoje:()=>{CAL_OFF=0;render()},
   retVoltar:()=>fechaRet(),
   retOk:()=>{const m=$('#md-ret');if(!m)return;const id=+m.dataset.id,volta=m.dataset.volta,q=(($('#ret-quem')||{value:''}).value||'').trim();confirmarEntrega(id,q);fechaRet();const v=safeVoltar(volta);if(v)ir('#'+v);else render()},
