@@ -179,6 +179,13 @@ header nav a[data-nav="/pendencias"]{--c:#dc2626}
 header nav a[data-nav="/imprimir"]{--c:#475569}
 header nav a[data-nav="/historico"]{--c:#0d9488}
 #nhoje:not(:empty),#namanha:not(:empty){background:rgba(255,255,255,.3);color:#fff}
+@media print{
+ :root,:root[data-tema=claro]{--bg:#fff;--card:#fff;--ink:#111;--mut:#555;--line:#c9ced6;--pri:#2f4a37;--pri2:#eef0ff;--pri2t:#333;--inp:#fff;--item:#f3f4f6;--link:#111;--pend:#92400e;--b0b:#fef3c7;--b0t:#92400e;--b1b:#dbeafe;--b1t:#1e40af;--b2b:#dcfce7;--b2t:#166534;--b3b:#e5e7eb;--b3t:#374151;--sh:transparent}
+ html,body{background:#fff!important;color:#111!important}
+ .card,.bloco{background:#fff!important;color:#111!important;box-shadow:none!important}
+ th{background:#f3f4f6!important;color:#333!important}
+ .badge{border:1px solid #9ca3af}.b4{background:#fee2e2!important;color:#991b1b!important}
+}
 </style>
 <script>
 try{var _t=localStorage.getItem('tema');if(_t)document.documentElement.setAttribute('data-tema',_t)}catch(e){}
@@ -478,10 +485,6 @@ function btnStatus(p,voltar){
 
 /* ======================= telas ======================= */
 function vPainel(){
-  const cont={};STATUS.forEach(s=>cont[s]=0);DB.pedidos.forEach(p=>cont[p.status]++);
-  const ic={t:'<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',p:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',r:'<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10h14V9M10 13h4"/>',e:'<path d="M20 6 9 17l-5-5"/>'};
-  const stat=(k,lab,n)=>'<div class="stat s-'+k+'"><div><small>'+lab+'</small><b>'+n+'</b></div><div class="sic"><svg viewBox="0 0 24 24">'+ic[k]+'</svg></div></div>';
-  const kpis=stat('t','Total de pedidos',DB.pedidos.length-cont['Cancelado'])+stat('p','Em produção',cont['Em produção'])+stat('r','Prontos p/ retirada',cont['Pronto para retirada'])+stat('e','Entregues',cont['Entregue']);
   const cols=STATUS.slice(0,3).map(s=>{
     const l=DB.pedidos.filter(p=>p.status===s).sort((a,b)=>a.criado_em<b.criado_em?-1:1);
     const ordem=[],por={};
@@ -498,7 +501,7 @@ function vPainel(){
   const ent=DB.pedidos.filter(p=>p.status==='Entregue').sort((a,b)=>(b.entregue_em||'')<(a.entregue_em||'')?-1:1).slice(0,8);
   const entHTML=ent.map(p=>{const c=cli(p.cliente_id)||{nome:'?'};
     return '<tr><td><a href="#/clientes/'+p.cliente_id+'">'+esc(c.nome)+'</a></td><td>'+p.quantidade+'x '+esc(p.item)+' '+esc(p.tamanho)+'</td><td>'+fmt(p.entregue_em)+retiradaHTML(p)+' <a class="mut" href="#/pedidos/'+p.id+'/editar'+lnkVoltar('/')+'">'+ICO.edit+' editar</a></td></tr>'}).join('')||'<tr><td colspan="3" class="mut">Nenhuma entrega registrada.</td></tr>';
-  return painelAgenda()+'<div class="stats">'+kpis+'</div><div class="grid g3">'+cols+'</div>'+
+  return '<div class="grid g3" style="margin-bottom:14px">'+cols+'</div>'+painelAgenda()+
     '<div class="card"><h2>Últimas entregas</h2><table><tr><th>Cliente</th><th>Item</th><th>Entregue em</th></tr>'+entHTML+'</table></div>';
 }
 
