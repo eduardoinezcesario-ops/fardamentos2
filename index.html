@@ -350,7 +350,20 @@ function log(acao,detalhe,cid,pid){DB.seq.hist++;DB.historico.push({id:DB.seq.hi
 const cli=id=>DB.clientes.find(c=>c.id===+id);
 const ped=id=>DB.pedidos.find(p=>p.id===+id);
 const pedidosDe=id=>DB.pedidos.filter(p=>p.cliente_id===+id);
-function achaDup(nome,ignorar){const a=norm(nome);return DB.clientes.find(c=>c.id!==ignorar&&norm(c.nome)===a)||null}
+const normNome=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[ºª°]/g,'').replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(Boolean).join(' ');
+const pedidosAtivos=id=>pedidosDe(id).filter(p=>p.status!=='Cancelado');
+function achaDup(nome,ignorar){const a=normNome(nome);return a?(DB.clientes.find(c=>c.id!==ignorar&&normNome(c.nome)===a)||null):null}
+function bloqueioPedido(c){
+  const L=pedidosAtivos(c.id).sort((a,b)=>a.criado_em<b.criado_em?1:-1);
+  const ab=L.map(x=>'<br>• '+esc((x.quantidade+'x '+x.item+' '+(x.tamanho||'')).trim())+' <span class="mut">('+esc(x.status)+(x.status==='Entregue'&&x.entregue_em?' em '+dia(x.entregue_em):'')+')</span> — '+(x.status==='Entregue'?'<button type="button" class="btn sm" data-act="status" data-id="'+x.id+'" data-to="Recebido" data-volta="/clientes/'+c.id+'/editar">Reabrir pedido</button>':'<a href="#/clientes/'+c.id+'/editar">'+ICO.edit+' Editar tudo</a>')).join('');
+  return 'Este cliente já tem pedido. Não é permitido cadastrar outro pedido com o mesmo nome.<br>Cliente: <a href="#/clientes/'+c.id+'"><b>'+esc(c.nome)+'</b></a> '+esc(c.telefone)+ab+'<br><br><span class="mut">Para acrescentar itens, edite o pedido que já existe (ou reabra, se já foi entregue).</span>';
+}
+function avisoRepetidos(){
+  const g={};DB.clientes.forEach(c=>{const k=normNome(c.nome);if(k)(g[k]=g[k]||[]).push(c)});
+  const r=Object.keys(g).filter(k=>g[k].length>1);if(!r.length)return '';
+  return '<div class="card noprint" style="padding:12px 16px;margin-bottom:14px;border-color:var(--pend)"><b style="color:var(--pend)">'+ICO.warn+' Nomes repetidos no cadastro ('+r.length+')</b><div class="mut" style="font-size:13px;margin:4px 0">Estes clientes já estavam duplicados. Abra cada um e apague ou corrija o que sobrar:</div>'+
+    r.slice(0,6).map(k=>g[k].map(c=>'<a href="#/clientes/'+c.id+'">'+esc(c.nome)+'</a> <span class="mut">('+pedidosDe(c.id).length+' pedido(s))</span>').join(' · ')).join('<br>')+(r.length>6?'<br>e mais '+(r.length-6):'')+'</div>';
+}
 function diff(antigo,novo,campos){
   const out=[];
   Object.keys(campos).forEach(k=>{const a=antigo[k]==null?'':antigo[k],b=novo[k]==null?'':novo[k];if(String(a)!==String(b))out.push(campos[k]+": '"+a+"' → '"+b+"'")});
@@ -483,7 +496,7 @@ function vPainel(){
   const ent=DB.pedidos.filter(p=>p.status==='Entregue').sort((a,b)=>(b.entregue_em||'')<(a.entregue_em||'')?-1:1).slice(0,8);
   const entHTML=ent.map(p=>{const c=cli(p.cliente_id)||{nome:'?'};
     return '<tr><td><a href="#/clientes/'+p.cliente_id+'">'+esc(c.nome)+'</a></td><td>'+p.quantidade+'x '+esc(p.item)+' '+esc(p.tamanho)+'</td><td>'+fmt(p.entregue_em)+retiradaHTML(p)+' <a class="mut" href="#/pedidos/'+p.id+'/editar'+lnkVoltar('/')+'">'+ICO.edit+' editar</a></td></tr>'}).join('')||'<tr><td colspan="3" class="mut">Nenhuma entrega registrada.</td></tr>';
-  return '<div class="stats">'+kpis+'</div>'+painelAgenda()+
+  return avisoRepetidos()+'<div class="stats">'+kpis+'</div>'+painelAgenda()+
     '<div class="card"><h2>Últimas entregas</h2><table><tr><th>Cliente</th><th>Item</th><th>Entregue em</th></tr>'+entHTML+'</table></div>';
 }
 
@@ -493,7 +506,7 @@ function vClientes(q){
   const linhas=l.map(c=>{
     const ps=c.pedidos.map(p=>'<div>'+p.quantidade+'x '+esc(p.item)+' '+esc(p.tamanho)+' '+badge(p.status)+(p.observacao?'<br><span class="mut">'+ICO.note+' '+esc(p.observacao)+'</span>':'')+'</div>').join('')||'<span class="mut">sem pedidos</span>';
     return '<tr data-busca="'+esc(c._h)+'"><td><a href="#/clientes/'+c.id+'"><b>'+(c.pendencia?'<i class="dot"></i>':'')+esc(c.nome)+'</b></a></td><td>'+esc(c.telefone)+'</td><td>'+ps+'</td><td>'+c.abertos+'</td>'+
-      '<td><div class="row"><a class="btn sm sec" href="#/clientes/'+c.id+'/editar">'+ICO.edit+' Editar</a><a class="btn sm sec" href="#/pedidos/novo?cliente_id='+c.id+'">+ pedido</a>'+
+      '<td><div class="row"><a class="btn sm sec" href="#/clientes/'+c.id+'/editar">'+ICO.edit+' Editar</a>'+(pedidosAtivos(c.id).length?'':'<a class="btn sm sec" href="#/pedidos/novo?cliente_id='+c.id+'">+ pedido</a>')+
       '<button class="btn sm danger" title="Apagar cliente" data-act="apagar" data-id="'+c.id+'">'+ICO.trash+'</button></div></td></tr>';
   }).join('')||'<tr><td colspan="5" class="mut">Nenhum cliente.</td></tr>';
   return '<div class="row"><h1 class="sp">Clientes</h1><a class="btn" href="#/clientes/novo">+ Novo cliente</a></div>'+
@@ -537,7 +550,7 @@ function vClienteDetalhe(id){
     '<select data-chg="status" data-id="'+p.id+'" style="width:auto;padding:3px">'+STATUS.map(s=>'<option'+(s===p.status?' selected':'')+'>'+esc(s)+'</option>').join('')+'</select></div></td></tr>').join('')||'<tr><td colspan="8" class="mut">Sem pedidos.</td></tr>';
   const hl=hist.map(h=>'<tr><td style="white-space:nowrap">'+fmt(h.data)+'</td><td><b>'+esc(h.acao)+'</b><br><span class="mut">'+esc(h.detalhe)+'</span></td></tr>').join('');
   return '<div class="row"><h1 class="sp">'+esc(c.nome)+'</h1><a class="btn sec" href="#/clientes/'+c.id+'/editar">Editar cadastro</a>'+
-    '<a class="btn sec" href="#/imprimir?cliente_id='+c.id+'">'+ICO.print+' Imprimir ficha</a><a class="btn" href="#/pedidos/novo?cliente_id='+c.id+'">+ Novo pedido</a>'+
+    '<a class="btn sec" href="#/imprimir?cliente_id='+c.id+'">'+ICO.print+' Imprimir ficha</a>'+(pedidosAtivos(c.id).length?'':'<a class="btn" href="#/pedidos/novo?cliente_id='+c.id+'">+ Novo pedido</a>')+
     '<button class="btn danger" data-act="apagar" data-id="'+c.id+'" title="Apagar cliente">'+ICO.trash+' Apagar</button></div>'+
     '<div class="card"><b>Telefone:</b> '+esc(c.telefone||'—')+' &nbsp; <b>Cadastrado em:</b> '+fmt(c.criado_em)+(c.observacao?'<br><b>Obs.:</b> '+esc(c.observacao):'')+(c.pendencia?'<br><span style="color:var(--pend);font-weight:600"><i class="dot"></i>Pendência: '+esc(c.pendencia)+'</span>':'')+'</div>'+
     '<div class="card"><h2>Pedidos</h2><table><tr><th>Item</th><th>Tam.</th><th>Qtd.</th><th>Status</th><th>Entrada</th><th>Previsão</th><th>Entregue em</th><th></th></tr>'+linhas+'</table></div>'+
@@ -550,6 +563,7 @@ function vPedidoForm(p,q){
   let v,cidAberto='';
   if(novo){
     const sel=q&&+q.get('cliente_id');const cc=sel?cli(sel):null;cidAberto=cc?cc.id:'';
+    if(cc&&pedidosAtivos(cc.id).length)return '<h1>Novo pedido</h1><div class="card erro" style="max-width:760px"><b>'+ICO.warn+' '+bloqueioPedido(cc)+'</b></div>';
     v={cliente_nome:cc?cc.nome:'',item:'Camisa',tamanho:'',quantidade:1,criado_em:hoje(),previsao_entrega:'',observacao:'',pendencia:''};
   }else v={retirado_por:p.retirado_por,item:p.item,tamanho:p.tamanho,quantidade:p.quantidade,criado_em:(p.criado_em||'').slice(0,10),previsao_entrega:p.previsao_entrega||'',observacao:p.observacao,entregue_em:dtl(p.entregue_em)};
   return '<h1>'+(novo?'Novo pedido':'Editar pedido')+'</h1><div id="erro"></div>'+
@@ -712,11 +726,11 @@ function depois(path){
 }
 function atualizarDica(){
   const f=document.querySelector('[name=cliente_nome]'),d=$('#dica'),tb=$('#tel-box');if(!f||!d)return;
-  const t=norm(f.value);
+  const t=normNome(f.value);
   if(!t){d.textContent='';tb.style.display='';return}
-  const ex=DB.clientes.find(c=>norm(c.nome)===t),fm=document.querySelector('form[data-form=pedidoNovo]');
-  if(ex&&fm&&+fm.dataset.cid===ex.id){d.textContent='✔ Novo pedido para este cliente já cadastrado.';d.style.color='var(--b2t)';tb.style.display='none'}
-  else if(ex){d.textContent='⚠ Cliente já cadastrado — não é possível cadastrar de novo.';d.style.color='var(--errt)';tb.style.display='none'}
+  const ex=DB.clientes.find(c=>normNome(c.nome)===t);
+  if(ex&&pedidosAtivos(ex.id).length){d.textContent='⚠ Este cliente já tem pedido — não é possível cadastrar outro com o mesmo nome.';d.style.color='var(--errt)';tb.style.display='none'}
+  else if(ex){d.textContent='✔ Cliente já cadastrado (sem pedido ativo) — o pedido será lançado nele.';d.style.color='var(--b2t)';tb.style.display='none'}
   else{d.textContent='➕ Cliente novo — será cadastrado automaticamente ao salvar.';d.style.color='var(--b1t)';tb.style.display=''}
 }
 const ir=h=>{if(location.hash===h)render();else location.hash=h};
@@ -853,10 +867,7 @@ const FORMS={
     let item=clean(f.item.value);
     if(item==='Outro'&&clean(f.item_outro.value))item=clean(f.item_outro.value);
     let c=achaDup(nome);
-    if(c&&+f.dataset.cid!==c.id){
-      const ab=pedidosDe(c.id).map(x=>'<br>• <a href="#/pedidos/'+x.id+'/editar'+lnkVoltar('/')+'">'+ICO.edit+' Abrir pedido: '+esc((x.quantidade+'x '+x.item+' '+(x.tamanho||'')).trim())+'</a> <span class="mut">('+esc(x.status)+')</span>').join('');
-      return erroForm('Cliente já cadastrado. O pedido não foi lançado.<br>Cadastro existente: <a href="#/clientes/'+c.id+'"><b>'+esc(c.nome)+'</b></a> '+esc(c.telefone)+(ab?'<br><br>Abra o pedido dele para alterar:'+ab:'')+'<br><br><span class="mut">Ou, se for outro pedido deste cliente: <a href="#/pedidos/novo?cliente_id='+c.id+'">lançar um novo pedido para ele</a></span>');
-    }
+    if(c&&pedidosAtivos(c.id).length)return erroForm(bloqueioPedido(c));
     if(c){const tel=f.telefone.value.trim();
       if(tel&&!c.telefone){c.telefone=tel;log('Cadastro editado',"Telefone: '' → '"+tel+"' (informado ao lançar o pedido)",c.id,null)}}
     else{DB.seq.cliente++;c={id:DB.seq.cliente,nome:nome,telefone:f.telefone.value.trim(),observacao:'',criado_em:agora()};
